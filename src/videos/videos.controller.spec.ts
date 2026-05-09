@@ -2,7 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 import { CreateVideoDto } from './dto/create-video.dto';
+import { CompleteUploadDto } from './dto/complete-upload.dto';
 import { Video } from './video.entity';
+import { UploadResult } from './videos.service';
 
 describe('VideosController', () => {
   let controller: VideosController;
@@ -14,7 +16,7 @@ describe('VideosController', () => {
       providers: [
         {
           provide: VideosService,
-          useValue: { create: jest.fn() },
+          useValue: { create: jest.fn(), complete: jest.fn() },
         },
       ],
     }).compile();
@@ -23,22 +25,40 @@ describe('VideosController', () => {
     service = module.get<VideosService>(VideosService);
   });
 
+  const makeDto = (): CreateVideoDto => ({
+    name: 'test.mp4',
+    description: 'desc',
+    mimetype: 'video/mp4',
+    size: 4096,
+  });
+
   describe('upload', () => {
     it('delegates to VideosService.create', async () => {
-      const dto: CreateVideoDto = {
-        name: 'test.mp4',
-        description: 'desc',
-        mimetype: 'video/mp4',
-        size: 4096,
-      };
-
+      const dto = makeDto();
       const video = { id: 'uuid-1', ...dto, createdAt: new Date() } as Video;
-      jest.spyOn(service, 'create').mockResolvedValue(video);
+      const result: UploadResult = {
+        video,
+        uploadId: 'upload-1',
+        uploadUrls: ['http://minio/url?sign=abc'],
+      };
+      jest.spyOn(service, 'create').mockResolvedValue(result);
 
-      const result = await controller.upload(dto);
-
+      expect(await controller.upload(dto)).toEqual(result);
       expect(service.create).toHaveBeenCalledWith(dto);
-      expect(result).toEqual(video);
+    });
+  });
+
+  describe('complete', () => {
+    it('delegates to VideosService.complete', async () => {
+      const dto: CompleteUploadDto = {
+        uploadId: 'upload-1',
+        parts: [{ partNumber: 1, etag: 'etag-1' }],
+      };
+      jest.spyOn(service, 'complete').mockResolvedValue();
+
+      await controller.complete('uuid-1', dto);
+
+      expect(service.complete).toHaveBeenCalledWith('uuid-1', dto);
     });
   });
 });

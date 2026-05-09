@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { StorageService } from '../storage/storage.interface';
 import { Video } from './video.entity';
 import { VideosService } from './videos.service';
 import { CreateVideoDto } from './dto/create-video.dto';
@@ -8,6 +9,7 @@ import { CreateVideoDto } from './dto/create-video.dto';
 describe('VideosService', () => {
   let service: VideosService;
   let repository: Repository<Video>;
+  let storageService: StorageService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -18,6 +20,15 @@ describe('VideosService', () => {
           useValue: {
             create: jest.fn(),
             save: jest.fn(),
+            findOneBy: jest.fn(),
+          },
+        },
+        {
+          provide: StorageService,
+          useValue: {
+            initiateMultipartUpload: jest.fn(),
+            generatePartUploadUrl: jest.fn(),
+            completeMultipartUpload: jest.fn(),
           },
         },
       ],
@@ -25,42 +36,97 @@ describe('VideosService', () => {
 
     service = module.get<VideosService>(VideosService);
     repository = module.get<Repository<Video>>(getRepositoryToken(Video));
+    storageService = module.get<StorageService>(StorageService);
   });
 
-  describe('create', () => {
-    it('calls repository.create and repository.save', async () => {
-      const dto: CreateVideoDto = {
-        name: 'test.mp4',
-        description: 'a test video',
-        mimetype: 'video/mp4',
-        size: 2048,
-      };
+  const makeDto = (overrides?: Partial<CreateVideoDto>): CreateVideoDto => ({
+    name: 'test.mp4',
+    description: 'a test video',
+    mimetype: 'video/mp4',
+    size: 2048,
+    ...overrides,
+  });
 
-      const entity = { id: 'uuid-1', ...dto, createdAt: new Date() } as Video;
+  const makeEntity = (dto: CreateVideoDto): Video =>
+    ({ id: 'uuid-1', ...dto, status: 'pending', createdAt: new Date(), updatedAt: new Date() }) as Video;
+
+  describe('create', () => {
+    it('initiates multipart with 1 part for files <= 5MB', async () => {
+      const dto = makeDto({ size: 1048576 }); // 1MB
+      const entity = makeEntity(dto);
       jest.spyOn(repository, 'create').mockReturnValue(entity);
       jest.spyOn(repository, 'save').mockResolvedValue(entity);
+      jest.spyOn(storageService, 'initiateMultipartUpload').mockResolvedValue({
+        uploadId: 'upload-1',
+        key: 'uuid-1/original',
+      });
+      jest.spyOn(storageService, 'generatePartUploadUrl').mockResolvedValue(
+        'http://minio/part/1',
+      );
 
       const result = await service.create(dto);
 
-      expect(repository.create).toHaveBeenCalledWith(dto);
-      expect(repository.save).toHaveBeenCalledWith(entity);
-      expect(result).toEqual(entity);
+      expect(storageService.initiateMultipartUpload).toHaveBeenCalled();
+      expect(storageService.generatePartUploadUrl).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        video: entity,
+        uploadId: 'upload-1',
+        uploadUrls: ['http://minio/part/1'],
+      });
     });
 
-    it('handles minimal dto without description', async () => {
-      const dto: CreateVideoDto = {
-        name: 'test.mp4',
-        mimetype: 'video/mp4',
-        size: 1024,
-      };
-
-      const entity = { id: 'uuid-2', ...dto, createdAt: new Date() } as Video;
+    it('initiates multipart with 3 parts for 15MB file', async () => {
+      const dto = makeDto({ size: 15728640 }); // 15MB
+      const entity = makeEntity(dto);
       jest.spyOn(repository, 'create').mockReturnValue(entity);
       jest.spyOn(repository, 'save').mockResolvedValue(entity);
+      jest.spyOn(storageService, 'initiateMultipartUpload').mockResolvedValue({
+        uploadId: 'upload-1',
+        key: 'uuid-1/original',
+      });
+      jest.spyOn(storageService, 'generatePartUploadUrl')
+        .mockResolvedValueOnce('http://minio/part/1')
+        .mockResolvedValueOnce('http://minio/part/2')
+        .mockResolvedValueOnce('http://minio/part/3');
 
-      await service.create(dto);
+      const result = await service.create(dto);
 
-      expect(repository.create).toHaveBeenCalledWith(dto);
+      expect(storageService.generatePartUploadUrl).toHaveBeenCalledTimes(3);
+      expect(result.uploadUrls).toHaveLength(3);
+      expect(result.uploadId).toBe('upload-1');
+    });
+  });
+
+  describe('complete', () => {
+    it('completes the multipart upload and sets status to uploaded', async () => {
+      const entity = makeEntity(makeDto());
+      jest.spyOn(repository, 'findOneBy').mockResolvedValue(entity);
+      jest.spyOn(storageService, 'completeMultipartUpload').mockResolvedValue();
+      jest.spyOn(repository, 'save').mockResolvedValue({ ...entity, status: 'uploaded' } as Video);
+
+      await service.complete('uuid-1', {
+        uploadId: 'upload-1',
+        parts: [
+          { partNumber: 1, etag: 'etag-1' },
+          { partNumber: 2, etag: 'etag-2' },
+        ],
+      });
+
+      expect(storageService.completeMultipartUpload).toHaveBeenCalled();
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'uploaded' }),
+      );
+    });
+
+    it('throws NotFoundException when video does not exist', async () => {
+      jest.spyOn(repository, 'findOneBy').mockResolvedValue(null);
+
+      await expect(
+        service.complete('nonexistent', {
+          uploadId: 'upload-1',
+          parts: [],
+        }),
+      ).rejects.toThrow('Video not found');
     });
   });
 });

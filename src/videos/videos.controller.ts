@@ -1,14 +1,22 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Param, ParseUUIDPipe } from '@nestjs/common';
 import { VideosService } from './videos.service';
 import { CreateVideoDto } from './dto/create-video.dto';
-import { Video } from './video.entity';
+import { CompleteUploadDto } from './dto/complete-upload.dto';
 
 @Controller('videos')
 export class VideosController {
   constructor(private readonly videosService: VideosService) {}
 
   @Post()
-  upload(@Body() dto: CreateVideoDto): Promise<Video> {
+  upload(@Body() dto: CreateVideoDto) {
     return this.videosService.create(dto);
+  }
+
+  @Post(':id/complete')
+  complete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CompleteUploadDto,
+  ) {
+    return this.videosService.complete(id, dto);
   }
 }

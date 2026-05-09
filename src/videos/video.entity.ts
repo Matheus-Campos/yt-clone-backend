@@ -3,7 +3,10 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
+  UpdateDateColumn,
 } from 'typeorm';
+
+export type VideoStatus = 'pending' | 'uploaded' | 'processed';
 
 @Entity('videos')
 export class Video {
@@ -22,6 +25,12 @@ export class Video {
   @Column({ type: 'bigint' })
   size: number;
 
+  @Column({ type: 'enum', enum: ['pending', 'uploaded', 'processed'], default: 'pending' })
+  status: VideoStatus;
+
   @CreateDateColumn()
   createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
