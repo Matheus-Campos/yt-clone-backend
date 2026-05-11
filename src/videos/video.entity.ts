@@ -25,7 +25,11 @@ export class Video {
   @Column({ type: 'bigint' })
   size: number;
 
-  @Column({ type: 'enum', enum: ['pending', 'uploaded', 'processed'], default: 'pending' })
+  @Column({
+    type: 'enum',
+    enum: ['pending', 'uploaded', 'processed'],
+    default: 'pending',
+  })
   status: VideoStatus;
 
   @Column({ type: 'varchar', nullable: true, default: null })

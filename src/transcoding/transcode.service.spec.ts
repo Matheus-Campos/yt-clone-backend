@@ -24,14 +24,14 @@ function mockFfmpeg(): EventEmitter {
   (spawn as jest.Mock).mockReturnValue(proc);
 
   const origOn = proc.on.bind(proc);
-  jest.spyOn(proc, 'on').mockImplementation(
-    (event: string, cb: (...args: any[]) => void) => {
+  jest
+    .spyOn(proc, 'on')
+    .mockImplementation((event: string, cb: (...args: any[]) => void) => {
       if (event === 'close') {
         setImmediate(() => cb(0));
       }
       return origOn(event, cb);
-    },
-  );
+    });
 
   return proc;
 }
@@ -172,14 +172,14 @@ describe('TranscodeService', () => {
       (spawn as jest.Mock).mockReturnValue(proc);
 
       const origOn = proc.on.bind(proc);
-      jest.spyOn(proc, 'on').mockImplementation(
-        (event: string, cb: (...args: any[]) => void) => {
+      jest
+        .spyOn(proc, 'on')
+        .mockImplementation((event: string, cb: (...args: any[]) => void) => {
           if (event === 'close') {
             setImmediate(() => cb(1));
           }
           return origOn(event, cb);
-        },
-      );
+        });
 
       const promise = consumerHandler(job);
       await expect(promise).rejects.toThrow('ffmpeg exited 1');

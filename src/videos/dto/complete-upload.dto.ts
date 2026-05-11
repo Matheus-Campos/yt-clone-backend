@@ -1,10 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsString,
-  IsNumber,
-  IsArray,
-  ValidateNested,
-} from 'class-validator';
+import { IsString, IsNumber, IsArray, ValidateNested } from 'class-validator';
 
 export class UploadedPartDto {
   @IsNumber()

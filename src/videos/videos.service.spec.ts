@@ -55,7 +55,13 @@ describe('VideosService', () => {
   });
 
   const makeEntity = (dto: CreateVideoDto): Video =>
-    ({ id: 'uuid-1', ...dto, status: 'pending', createdAt: new Date(), updatedAt: new Date() }) as Video;
+    ({
+      id: 'uuid-1',
+      ...dto,
+      status: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }) as Video;
 
   describe('create', () => {
     it('initiates multipart with 1 part for files <= 5MB', async () => {
@@ -67,9 +73,9 @@ describe('VideosService', () => {
         uploadId: 'upload-1',
         key: 'uuid-1/original',
       });
-      jest.spyOn(storageService, 'generatePartUploadUrl').mockResolvedValue(
-        'http://minio/part/1',
-      );
+      jest
+        .spyOn(storageService, 'generatePartUploadUrl')
+        .mockResolvedValue('http://minio/part/1');
 
       const result = await service.create(dto);
 
@@ -91,7 +97,8 @@ describe('VideosService', () => {
         uploadId: 'upload-1',
         key: 'uuid-1/original',
       });
-      jest.spyOn(storageService, 'generatePartUploadUrl')
+      jest
+        .spyOn(storageService, 'generatePartUploadUrl')
         .mockResolvedValueOnce('http://minio/part/1')
         .mockResolvedValueOnce('http://minio/part/2')
         .mockResolvedValueOnce('http://minio/part/3');
@@ -109,7 +116,9 @@ describe('VideosService', () => {
       const entity = makeEntity(makeDto());
       jest.spyOn(repository, 'findOneBy').mockResolvedValue(entity);
       jest.spyOn(storageService, 'completeMultipartUpload').mockResolvedValue();
-      jest.spyOn(repository, 'save').mockResolvedValue({ ...entity, status: 'uploaded' } as Video);
+      jest
+        .spyOn(repository, 'save')
+        .mockResolvedValue({ ...entity, status: 'uploaded' } as Video);
 
       await service.complete('uuid-1', {
         uploadId: 'upload-1',

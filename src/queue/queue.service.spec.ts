@@ -110,11 +110,17 @@ describe('QueueService', () => {
 
       const handler = jest.fn().mockResolvedValue(undefined);
 
-      channel.consume.mockImplementation((_queue: string, cb: (msg: unknown) => void) => {
-        cb({ content: Buffer.from(JSON.stringify({ videoId: 'uuid-2' })) });
-      });
+      channel.consume.mockImplementation(
+        (_queue: string, cb: (msg: unknown) => void) => {
+          cb({ content: Buffer.from(JSON.stringify({ videoId: 'uuid-2' })) });
+        },
+      );
 
-      await service.consume('videos.transcode', 'videos.upload.completed', handler);
+      await service.consume(
+        'videos.transcode',
+        'videos.upload.completed',
+        handler,
+      );
 
       // Still safe to re-assert (idempotent in RabbitMQ)
       expect(channel.assertQueue).toHaveBeenCalled();
