@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { StorageService } from './../src/storage/storage.interface';
+import { QueueService } from './../src/queue/queue.service';
 import { DataSource } from 'typeorm';
 
 describe('VideosController (e2e)', () => {
@@ -29,6 +30,8 @@ describe('VideosController (e2e)', () => {
           ),
         completeMultipartUpload: jest.fn().mockResolvedValue(undefined),
       })
+      .overrideProvider(QueueService)
+      .useValue({ publish: jest.fn() })
       .compile();
 
     app = moduleFixture.createNestApplication();

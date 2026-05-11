@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { StorageService } from './../src/storage/storage.interface';
+import { QueueService } from './../src/queue/queue.service';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -16,6 +17,8 @@ describe('AppController (e2e)', () => {
       .useValue({
         generateUploadUrl: jest.fn(),
       })
+      .overrideProvider(QueueService)
+      .useValue({ publish: jest.fn() })
       .compile();
 
     app = moduleFixture.createNestApplication();

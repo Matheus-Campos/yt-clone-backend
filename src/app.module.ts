@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { VideosModule } from './videos/videos.module';
 import { StorageModule } from './storage/storage.module';
+import { QueueModule } from './queue/queue.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { StorageModule } from './storage/storage.module';
     }),
     VideosModule,
     StorageModule,
+    QueueModule,
   ],
   controllers: [AppController],
   providers: [AppService],

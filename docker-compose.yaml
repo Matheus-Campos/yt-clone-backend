@@ -22,6 +22,15 @@ services:
     volumes:
       - miniodata:/data
 
+  rabbitmq:
+    image: rabbitmq:4.0-management-alpine
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+
 volumes:
   pgdata:
   miniodata:
+  rabbitmqdata:

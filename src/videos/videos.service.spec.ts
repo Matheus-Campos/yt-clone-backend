@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.interface';
+import { QueueService } from '../queue/queue.service';
 import { Video } from './video.entity';
 import { VideosService } from './videos.service';
 import { CreateVideoDto } from './dto/create-video.dto';
@@ -10,6 +11,7 @@ describe('VideosService', () => {
   let service: VideosService;
   let repository: Repository<Video>;
   let storageService: StorageService;
+  let queueService: QueueService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -31,12 +33,17 @@ describe('VideosService', () => {
             completeMultipartUpload: jest.fn(),
           },
         },
+        {
+          provide: QueueService,
+          useValue: { publish: jest.fn() },
+        },
       ],
     }).compile();
 
     service = module.get<VideosService>(VideosService);
     repository = module.get<Repository<Video>>(getRepositoryToken(Video));
     storageService = module.get<StorageService>(StorageService);
+    queueService = module.get<QueueService>(QueueService);
   });
 
   const makeDto = (overrides?: Partial<CreateVideoDto>): CreateVideoDto => ({
@@ -115,6 +122,16 @@ describe('VideosService', () => {
       expect(storageService.completeMultipartUpload).toHaveBeenCalled();
       expect(repository.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'uploaded' }),
+      );
+      expect(queueService.publish).toHaveBeenCalledWith(
+        'videos.upload.completed',
+        '',
+        {
+          videoId: 'uuid-1',
+          key: 'uuid-1/original',
+          mimetype: entity.mimetype,
+          size: entity.size,
+        },
       );
     });
 

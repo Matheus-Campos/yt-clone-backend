@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.interface';
+import { QueueService } from '../queue/queue.service';
 import { Video } from './video.entity';
 import { CreateVideoDto } from './dto/create-video.dto';
 import { CompleteUploadDto } from './dto/complete-upload.dto';
@@ -20,6 +21,7 @@ export class VideosService {
     @InjectRepository(Video)
     private readonly videosRepository: Repository<Video>,
     private readonly storageService: StorageService,
+    private readonly queueService: QueueService,
   ) {}
 
   async create(dto: CreateVideoDto): Promise<UploadResult> {
@@ -62,5 +64,12 @@ export class VideosService {
 
     video.status = 'uploaded';
     await this.videosRepository.save(video);
+
+    this.queueService.publish('videos.upload.completed', '', {
+      videoId: id,
+      key,
+      mimetype: video.mimetype,
+      size: video.size,
+    });
   }
 }
