@@ -8,13 +8,27 @@ jest.mock('amqplib', () => ({
 
 describe('QueueService', () => {
   let service: QueueService;
-  let channel: { assertExchange: jest.Mock; publish: jest.Mock; close: jest.Mock };
+  let channel: {
+    assertExchange: jest.Mock;
+    assertQueue: jest.Mock;
+    bindQueue: jest.Mock;
+    consume: jest.Mock;
+    publish: jest.Mock;
+    ack: jest.Mock;
+    nack: jest.Mock;
+    close: jest.Mock;
+  };
   let conn: { createChannel: jest.Mock; close: jest.Mock };
 
   beforeEach(async () => {
     channel = {
       assertExchange: jest.fn().mockResolvedValue(undefined),
+      assertQueue: jest.fn().mockResolvedValue(undefined),
+      bindQueue: jest.fn().mockResolvedValue(undefined),
+      consume: jest.fn().mockResolvedValue(undefined),
       publish: jest.fn().mockReturnValue(true),
+      ack: jest.fn(),
+      nack: jest.fn(),
       close: jest.fn().mockResolvedValue(undefined),
     };
 
@@ -33,15 +47,22 @@ describe('QueueService', () => {
   });
 
   describe('onModuleInit', () => {
-    it('connects, creates a channel, and asserts the exchange', async () => {
+    it('declares the exchange, queue, and binding upfront', async () => {
       await service.onModuleInit();
 
       expect(amqp.connect).toHaveBeenCalledWith('amqp://localhost:5672');
-      expect(conn.createChannel).toHaveBeenCalled();
       expect(channel.assertExchange).toHaveBeenCalledWith(
         'videos.upload.completed',
         'fanout',
         { durable: true },
+      );
+      expect(channel.assertQueue).toHaveBeenCalledWith('videos.transcode', {
+        durable: true,
+      });
+      expect(channel.bindQueue).toHaveBeenCalledWith(
+        'videos.transcode',
+        'videos.upload.completed',
+        '',
       );
     });
   });
@@ -77,6 +98,28 @@ describe('QueueService', () => {
         videoId: 'uuid-1',
         key: 'uuid-1/original',
       });
+    });
+  });
+
+  describe('consume', () => {
+    it('starts consuming and calls the handler with the parsed message', async () => {
+      // Reset counters after onModuleInit so we can isolate consume's calls
+      await service.onModuleInit();
+      channel.assertQueue.mockClear();
+      channel.bindQueue.mockClear();
+
+      const handler = jest.fn().mockResolvedValue(undefined);
+
+      channel.consume.mockImplementation((_queue: string, cb: (msg: unknown) => void) => {
+        cb({ content: Buffer.from(JSON.stringify({ videoId: 'uuid-2' })) });
+      });
+
+      await service.consume('videos.transcode', 'videos.upload.completed', handler);
+
+      // Still safe to re-assert (idempotent in RabbitMQ)
+      expect(channel.assertQueue).toHaveBeenCalled();
+      expect(channel.bindQueue).toHaveBeenCalled();
+      expect(handler).toHaveBeenCalledWith({ videoId: 'uuid-2' });
     });
   });
 });
