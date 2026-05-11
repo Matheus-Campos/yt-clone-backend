@@ -1,7 +1,12 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { createWriteStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import {
   S3Client,
   PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
   CreateMultipartUploadCommand,
   UploadPartCommand,
   CompleteMultipartUploadCommand,
@@ -88,6 +93,56 @@ export class S3StorageService extends StorageService implements OnModuleInit {
             ETag: p.etag,
           })),
         },
+      }),
+    );
+  }
+
+  async downloadToFile(key: string, destPath: string): Promise<void> {
+    const { Body } = await this.s3.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+    const writeStream = createWriteStream(destPath);
+    await pipeline(Body as NodeJS.ReadableStream, writeStream);
+  }
+
+  async uploadLocalFile(
+    key: string,
+    localPath: string,
+    contentType: string,
+  ): Promise<void> {
+    const body = createReadStream(localPath);
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  async objectExists(key: string): Promise<boolean> {
+    try {
+      await this.s3.send(
+        new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async uploadBuffer(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<void> {
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
       }),
     );
   }

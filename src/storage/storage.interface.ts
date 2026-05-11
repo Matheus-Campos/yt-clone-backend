@@ -32,4 +32,20 @@ export abstract class StorageService {
     uploadId: string,
     parts: UploadedPart[],
   ): Promise<void>;
+
+  abstract downloadToFile(key: string, destPath: string): Promise<void>;
+
+  abstract uploadLocalFile(
+    key: string,
+    localPath: string,
+    contentType: string,
+  ): Promise<void>;
+
+  abstract objectExists(key: string): Promise<boolean>;
+
+  abstract uploadBuffer(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<void>;
 }

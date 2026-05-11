@@ -123,16 +123,20 @@ describe('VideosService', () => {
       expect(repository.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'uploaded' }),
       );
-      expect(queueService.publish).toHaveBeenCalledWith(
-        'videos.upload.completed',
-        '',
-        {
-          videoId: 'uuid-1',
-          key: 'uuid-1/original',
-          mimetype: entity.mimetype,
-          size: entity.size,
-        },
-      );
+      expect(queueService.publish).toHaveBeenCalledTimes(3);
+      for (const resolution of ['240p', '720p', '1080p']) {
+        expect(queueService.publish).toHaveBeenCalledWith(
+          'videos.upload.completed',
+          '',
+          {
+            videoId: 'uuid-1',
+            key: 'uuid-1/original',
+            mimetype: entity.mimetype,
+            size: entity.size,
+            resolution,
+          },
+        );
+      }
     });
 
     it('throws NotFoundException when video does not exist', async () => {

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.interface';
 import { QueueService } from '../queue/queue.service';
+import { UPLOAD_COMPLETED_EXCHANGE } from '../queue/constants';
 import { Video } from './video.entity';
 import { CreateVideoDto } from './dto/create-video.dto';
 import { CompleteUploadDto } from './dto/complete-upload.dto';
@@ -65,11 +66,14 @@ export class VideosService {
     video.status = 'uploaded';
     await this.videosRepository.save(video);
 
-    this.queueService.publish('videos.upload.completed', '', {
-      videoId: id,
-      key,
-      mimetype: video.mimetype,
-      size: video.size,
-    });
+    for (const resolution of ['240p', '720p', '1080p'] as const) {
+      this.queueService.publish(UPLOAD_COMPLETED_EXCHANGE, '', {
+        videoId: id,
+        key,
+        mimetype: video.mimetype,
+        size: video.size,
+        resolution,
+      });
+    }
   }
 }

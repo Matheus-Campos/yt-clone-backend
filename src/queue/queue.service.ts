@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { Channel, ChannelModel, connect } from 'amqplib';
+import { UPLOAD_COMPLETED_EXCHANGE, TRANSCODE_QUEUE } from './constants';
 
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
@@ -11,12 +12,12 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     this.conn = await connect(url);
     this.ch = await this.conn.createChannel();
 
-    await this.ch.assertExchange('videos.upload.completed', 'fanout', {
+    await this.ch.assertExchange(UPLOAD_COMPLETED_EXCHANGE, 'fanout', {
       durable: true,
     });
 
-    await this.ch.assertQueue('videos.transcode', { durable: true });
-    await this.ch.bindQueue('videos.transcode', 'videos.upload.completed', '');
+    await this.ch.assertQueue(TRANSCODE_QUEUE, { durable: true });
+    await this.ch.bindQueue(TRANSCODE_QUEUE, UPLOAD_COMPLETED_EXCHANGE, '');
   }
 
   async onModuleDestroy(): Promise<void> {

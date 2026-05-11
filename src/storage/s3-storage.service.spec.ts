@@ -1,10 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { pipeline } from 'node:stream/promises';
+import { createWriteStream, createReadStream } from 'node:fs';
 import { S3StorageService } from './s3-storage.service';
 
 jest.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: jest.fn(),
+}));
+
+jest.mock('node:stream/promises', () => ({
+  pipeline: jest.fn(),
+}));
+
+jest.mock('node:fs', () => ({
+  createWriteStream: jest.fn().mockReturnValue({}),
+  createReadStream: jest.fn().mockReturnValue({}),
 }));
 
 describe('S3StorageService', () => {
@@ -116,6 +127,81 @@ describe('S3StorageService', () => {
                 { PartNumber: 1, ETag: 'etag-1' },
               ],
             },
+          },
+        }),
+      );
+    });
+  });
+
+  describe('downloadToFile', () => {
+    it('downloads the object and writes it to disk', async () => {
+      const readable = {} as NodeJS.ReadableStream;
+      jest.spyOn(s3, 'send').mockResolvedValueOnce({ Body: readable });
+      (pipeline as jest.Mock).mockResolvedValue(undefined);
+
+      await service.downloadToFile('key', '/tmp/dest');
+
+      expect(s3.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: { Bucket: 'videos', Key: 'key' },
+        }),
+      );
+      expect(pipeline).toHaveBeenCalledWith(readable, expect.anything());
+    });
+  });
+
+  describe('uploadLocalFile', () => {
+    it('reads a local file and uploads it', async () => {
+      (createReadStream as jest.Mock).mockReturnValue({});
+      jest.spyOn(s3, 'send').mockResolvedValueOnce({});
+
+      await service.uploadLocalFile(
+        'key/playlist.m3u8',
+        '/tmp/file',
+        'application/vnd.apple.mpegurl',
+      );
+
+      expect(s3.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: {
+            Bucket: 'videos',
+            Key: 'key/playlist.m3u8',
+            Body: expect.anything(),
+            ContentType: 'application/vnd.apple.mpegurl',
+          },
+        }),
+      );
+    });
+  });
+
+  describe('objectExists', () => {
+    it('returns true when the object is found', async () => {
+      jest.spyOn(s3, 'send').mockResolvedValueOnce({});
+      const exists = await service.objectExists('key');
+      expect(exists).toBe(true);
+    });
+
+    it('returns false when the object is not found', async () => {
+      jest.spyOn(s3, 'send').mockRejectedValueOnce(new Error('NotFound'));
+      const exists = await service.objectExists('key');
+      expect(exists).toBe(false);
+    });
+  });
+
+  describe('uploadBuffer', () => {
+    it('uploads a buffer with the given content type', async () => {
+      jest.spyOn(s3, 'send').mockResolvedValueOnce({});
+      const buf = Buffer.from('hello');
+
+      await service.uploadBuffer('key', buf, 'text/plain');
+
+      expect(s3.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: {
+            Bucket: 'videos',
+            Key: 'key',
+            Body: buf,
+            ContentType: 'text/plain',
           },
         }),
       );
