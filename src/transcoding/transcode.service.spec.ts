@@ -148,7 +148,10 @@ describe('TranscodeService', () => {
       );
       expect(videosRepository.update).toHaveBeenCalledWith(
         { id: 'uuid-1', status: 'uploaded' },
-        { status: 'processed' },
+        {
+          status: 'processed',
+          manifestUrl: 'uuid-1/original/master.m3u8',
+        },
       );
     });
 
@@ -199,7 +202,10 @@ describe('TranscodeService', () => {
       );
       expect(videosRepository.update).toHaveBeenCalledWith(
         { id: 'uuid-1', status: 'uploaded' },
-        { status: 'processed' },
+        {
+          status: 'processed',
+          manifestUrl: 'uuid-1/original/master.m3u8',
+        },
       );
     });
   });

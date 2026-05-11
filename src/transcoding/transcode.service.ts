@@ -30,7 +30,7 @@ const RESOLUTIONS: Record<string, ResolutionConfig> = {
   '1080p': { width: 1920, height: 1080, bandwidth: 5000000 },
 };
 
-function buildMasterPlaylist(baseKey: string): string {
+function buildMasterPlaylist(): string {
   const variants = Object.entries(RESOLUTIONS).map(
     ([name, cfg]) =>
       `#EXT-X-STREAM-INF:BANDWIDTH=${cfg.bandwidth},RESOLUTION=${cfg.width}x${cfg.height}\n${name}/playlist.m3u8`,
@@ -185,7 +185,7 @@ export class TranscodeService implements OnModuleInit {
     ).every(Boolean);
 
     if (allDone) {
-      const masterContent = buildMasterPlaylist(baseKey);
+      const masterContent = buildMasterPlaylist();
       await this.storageService.uploadBuffer(
         `${baseKey}/master.m3u8`,
         Buffer.from(masterContent, 'utf8'),
@@ -194,7 +194,7 @@ export class TranscodeService implements OnModuleInit {
 
       await this.videosRepository.update(
         { id: videoId, status: 'uploaded' },
-        { status: 'processed' },
+        { status: 'processed', manifestUrl: `${baseKey}/master.m3u8` },
       );
       this.logger.log(`All resolutions done videoId=${videoId}`);
     }

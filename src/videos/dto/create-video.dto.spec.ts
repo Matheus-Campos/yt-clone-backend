@@ -51,6 +51,22 @@ describe('CreateVideoDto', () => {
     expect(errors[0].property).toBe('size');
   });
 
+  it('fails when size is 0', async () => {
+    const dto = valid();
+    dto.size = 0;
+    const errors = await validate(dto);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].property).toBe('size');
+  });
+
+  it('fails when size exceeds 250MB', async () => {
+    const dto = valid();
+    dto.size = 262144001; // 250MB + 1
+    const errors = await validate(dto);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].property).toBe('size');
+  });
+
   it('fails when multiple fields are invalid', async () => {
     const dto = new CreateVideoDto();
     const errors = await validate(dto);

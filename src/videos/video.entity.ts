@@ -28,6 +28,9 @@ export class Video {
   @Column({ type: 'enum', enum: ['pending', 'uploaded', 'processed'], default: 'pending' })
   status: VideoStatus;
 
+  @Column({ type: 'varchar', nullable: true, default: null })
+  manifestUrl: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
