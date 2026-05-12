@@ -165,8 +165,4 @@ export class S3StorageService extends StorageService implements OnModuleInit {
     );
   }
 
-  getObjectUrl(key: string): string {
-    const endpoint = process.env.S3_ENDPOINT || 'http://localhost:9000';
-    return `${endpoint}/${this.bucket}/${key}`;
-  }
 }

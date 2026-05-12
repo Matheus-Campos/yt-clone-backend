@@ -22,18 +22,34 @@ interface ResolutionConfig {
   width: number;
   height: number;
   bandwidth: number;
+  codecs: string;
 }
 
 const RESOLUTIONS: Record<string, ResolutionConfig> = {
-  '240p': { width: 426, height: 240, bandwidth: 400000 },
-  '720p': { width: 1280, height: 720, bandwidth: 2800000 },
-  '1080p': { width: 1920, height: 1080, bandwidth: 5000000 },
+  '240p': {
+    width: 426,
+    height: 240,
+    bandwidth: 400000,
+    codecs: 'avc1.640015,mp4a.40.2',
+  },
+  '720p': {
+    width: 1280,
+    height: 720,
+    bandwidth: 2800000,
+    codecs: 'avc1.64001f,mp4a.40.2',
+  },
+  '1080p': {
+    width: 1920,
+    height: 1080,
+    bandwidth: 5000000,
+    codecs: 'avc1.640028,mp4a.40.2',
+  },
 };
 
 function buildMasterPlaylist(): string {
   const variants = Object.entries(RESOLUTIONS).map(
     ([name, cfg]) =>
-      `#EXT-X-STREAM-INF:BANDWIDTH=${cfg.bandwidth},RESOLUTION=${cfg.width}x${cfg.height}\n${name}/playlist.m3u8`,
+      `#EXT-X-STREAM-INF:BANDWIDTH=${cfg.bandwidth},RESOLUTION=${cfg.width}x${cfg.height},CODECS="${cfg.codecs}"\n${name}/playlist.m3u8`,
   );
   return `#EXTM3U\n${variants.join('\n')}\n`;
 }
@@ -200,9 +216,7 @@ export class TranscodeService implements OnModuleInit {
         { id: videoId, status: 'uploaded' },
         {
           status: 'processed',
-          manifestUrl: this.storageService.getObjectUrl(
-            `${baseKey}/master.m3u8`,
-          ),
+          manifestUrl: `http://localhost:9000/videos/${baseKey}/master.m3u8`,
         },
       );
       this.logger.log(`All resolutions done videoId=${videoId}`);

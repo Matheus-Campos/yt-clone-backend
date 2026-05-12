@@ -68,12 +68,6 @@ describe('TranscodeService', () => {
             uploadLocalFile: jest.fn().mockResolvedValue(undefined),
             uploadBuffer: jest.fn().mockResolvedValue(undefined),
             objectExists: jest.fn().mockResolvedValue(false),
-            getObjectUrl: jest
-              .fn()
-              .mockImplementation(
-                (key: string) =>
-                  `http://minio:9000/videos/${key}`,
-              ),
           },
         },
         {
@@ -151,7 +145,7 @@ describe('TranscodeService', () => {
         { id: 'uuid-1', status: 'uploaded' },
         {
           status: 'processed',
-          manifestUrl: 'http://minio:9000/videos/uuid-1/hls/master.m3u8',
+          manifestUrl: 'http://localhost:9000/videos/uuid-1/hls/master.m3u8',
         },
       );
     });
@@ -205,7 +199,7 @@ describe('TranscodeService', () => {
         { id: 'uuid-1', status: 'uploaded' },
         {
           status: 'processed',
-          manifestUrl: 'http://minio:9000/videos/uuid-1/hls/master.m3u8',
+          manifestUrl: 'http://localhost:9000/videos/uuid-1/hls/master.m3u8',
         },
       );
     });

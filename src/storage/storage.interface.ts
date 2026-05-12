@@ -49,5 +49,4 @@ export abstract class StorageService {
     contentType: string,
   ): Promise<void>;
 
-  abstract getObjectUrl(key: string): string;
 }
