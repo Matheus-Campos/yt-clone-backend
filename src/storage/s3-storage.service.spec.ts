@@ -39,16 +39,25 @@ describe('S3StorageService', () => {
   });
 
   describe('onModuleInit', () => {
-    it('does nothing when the bucket already exists', async () => {
-      jest.spyOn(s3, 'send').mockResolvedValueOnce({});
+    it('ensures bucket exists and sets public-read policy for hls', async () => {
+      jest
+        .spyOn(s3, 'send')
+        .mockResolvedValueOnce({}) // HeadBucket
+        .mockResolvedValueOnce({}); // PutBucketPolicy
+
       await service.onModuleInit();
-      expect(s3.send).toHaveBeenCalledTimes(1);
+      expect(s3.send).toHaveBeenCalledTimes(2);
     });
 
     it('creates the bucket when it does not exist', async () => {
-      jest.spyOn(s3, 'send').mockRejectedValueOnce(new Error('NoSuchBucket'));
+      jest
+        .spyOn(s3, 'send')
+        .mockRejectedValueOnce(new Error('NoSuchBucket')) // HeadBucket
+        .mockResolvedValueOnce({}) // CreateBucket
+        .mockResolvedValueOnce({}); // PutBucketPolicy
+
       await service.onModuleInit();
-      expect(s3.send).toHaveBeenCalledTimes(2);
+      expect(s3.send).toHaveBeenCalledTimes(3);
     });
   });
 

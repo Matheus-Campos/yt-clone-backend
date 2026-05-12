@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import {
   S3Client,
   PutObjectCommand,
+  PutBucketPolicyCommand,
   GetObjectCommand,
   HeadObjectCommand,
   CreateMultipartUploadCommand,
@@ -34,6 +35,23 @@ export class S3StorageService extends StorageService implements OnModuleInit {
     } catch {
       await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
     }
+
+    await this.s3.send(
+      new PutBucketPolicyCommand({
+        Bucket: this.bucket,
+        Policy: JSON.stringify({
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Effect: 'Allow',
+              Principal: { AWS: ['*'] },
+              Action: ['s3:GetObject'],
+              Resource: [`arn:aws:s3:::${this.bucket}/*/hls/*`],
+            },
+          ],
+        }),
+      }),
+    );
   }
 
   generateUploadUrl(

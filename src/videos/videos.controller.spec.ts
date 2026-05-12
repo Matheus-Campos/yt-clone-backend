@@ -16,7 +16,12 @@ describe('VideosController', () => {
       providers: [
         {
           provide: VideosService,
-          useValue: { create: jest.fn(), complete: jest.fn() },
+          useValue: {
+            create: jest.fn(),
+            complete: jest.fn(),
+            findAll: jest.fn(),
+            findOne: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -30,6 +35,29 @@ describe('VideosController', () => {
     description: 'desc',
     mimetype: 'video/mp4',
     size: 4096,
+  });
+
+  describe('findAll', () => {
+    it('delegates to VideosService.findAll', async () => {
+      const videos = [
+        { id: 'uuid-1', name: 'a.mp4' },
+        { id: 'uuid-2', name: 'b.mp4' },
+      ];
+      jest.spyOn(service, 'findAll').mockResolvedValue(videos as any);
+
+      expect(await controller.findAll()).toEqual(videos);
+      expect(service.findAll).toHaveBeenCalled();
+    });
+  });
+
+  describe('findOne', () => {
+    it('delegates to VideosService.findOne', async () => {
+      const video = { id: 'uuid-1', name: 'a.mp4' };
+      jest.spyOn(service, 'findOne').mockResolvedValue(video as any);
+
+      expect(await controller.findOne('uuid-1')).toEqual(video);
+      expect(service.findOne).toHaveBeenCalledWith('uuid-1');
+    });
   });
 
   describe('upload', () => {

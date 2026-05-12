@@ -50,6 +50,18 @@ export class VideosService {
     return { video: saved, uploadId, uploadUrls: urls };
   }
 
+  findAll(): Promise<Video[]> {
+    return this.videosRepository.find({ order: { createdAt: 'DESC' } });
+  }
+
+  async findOne(id: string): Promise<Video> {
+    const video = await this.videosRepository.findOneBy({ id });
+    if (!video) {
+      throw new NotFoundException('Video not found');
+    }
+    return video;
+  }
+
   async complete(id: string, dto: CompleteUploadDto): Promise<void> {
     const video = await this.videosRepository.findOneBy({ id });
     if (!video) {

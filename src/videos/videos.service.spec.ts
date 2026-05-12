@@ -22,6 +22,7 @@ describe('VideosService', () => {
           useValue: {
             create: jest.fn(),
             save: jest.fn(),
+            find: jest.fn(),
             findOneBy: jest.fn(),
           },
         },
@@ -62,6 +63,40 @@ describe('VideosService', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     }) as Video;
+
+  describe('findAll', () => {
+    it('returns videos ordered by newest first', async () => {
+      const entities = [makeEntity(makeDto()), makeEntity(makeDto())];
+      jest.spyOn(repository, 'find').mockResolvedValue(entities);
+
+      const result = await service.findAll();
+
+      expect(repository.find).toHaveBeenCalledWith({
+        order: { createdAt: 'DESC' },
+      });
+      expect(result).toEqual(entities);
+    });
+  });
+
+  describe('findOne', () => {
+    it('returns the video when found', async () => {
+      const entity = makeEntity(makeDto());
+      jest.spyOn(repository, 'findOneBy').mockResolvedValue(entity);
+
+      const result = await service.findOne('uuid-1');
+
+      expect(repository.findOneBy).toHaveBeenCalledWith({ id: 'uuid-1' });
+      expect(result).toEqual(entity);
+    });
+
+    it('throws NotFoundException when not found', async () => {
+      jest.spyOn(repository, 'findOneBy').mockResolvedValue(null);
+
+      await expect(service.findOne('uuid-1')).rejects.toThrow(
+        'Video not found',
+      );
+    });
+  });
 
   describe('create', () => {
     it('initiates multipart with 1 part for files <= 5MB', async () => {
