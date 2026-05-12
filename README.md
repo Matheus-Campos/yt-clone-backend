@@ -1,98 +1,85 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# yt-clone — backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A study project replicating YouTube's upload and video processing pipeline. Users upload videos through presigned MinIO URLs, a message queue dispatches transcoding jobs, and FFmpeg produces HLS adaptive streams playable in any modern browser.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Architecture
 
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ yarn install
+```
+Client                    API                      MinIO                   RabbitMQ                Worker
+  │                        │                        │                        │                       │
+  ├─ POST /videos ────────►│                        │                        │                       │
+  │◄── presigned URLs ────┤                        │                        │                       │
+  │                        │                        │                        │                       │
+  ├─ PUT chunks ──────────────────────────────────►│                        │                       │
+  │◄── ETags ─────────────────────────────────────┤                        │                       │
+  │                        │                        │                        │                       │
+  ├─ POST /complete ──────►│                        │                        │                       │
+  │                        ├─ complete multipart ──►│                        │                       │
+  │                        ├─ publish events ──────────────────────────────►│                       │
+  │◄── 201 ───────────────┤                        │                        │                       │
+  │                        │                        │                        ├─ deliver ────────────►│
+  │                        │                        │                        │                       ├─ download original
+  │                        │                        │                        │                       ├─ ffmpeg → HLS
+  │                        │                        │                        │                       ├─ upload segments
+  │                        │                        │                        │                       └─ mark processed
 ```
 
-## Compile and run the project
+## Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Runtime | Node.js 22 |
+| Framework | NestJS 11 |
+| Language | TypeScript |
+| Database | PostgreSQL 16 (TypeORM) |
+| Object storage | MinIO (S3-compatible) |
+| Message broker | RabbitMQ (AMQP) |
+| Transcoding | FFmpeg (libx264 + HLS) |
+| Queue library | amqplib |
+| Validation | class-validator / class-transformer |
+| Testing | Jest + Supertest |
+| Container runtime | Docker Compose |
+
+## Development
 
 ```bash
-# development
-$ yarn run start
+# Start infrastructure
+docker compose up -d
 
-# watch mode
-$ yarn run start:dev
+# Install dependencies
+yarn install
 
-# production mode
-$ yarn run start:prod
+# Run migrations (automatic on startup with migrationsRun: true, run by the API only)
+
+# Start API (port 3000)
+yarn start:dev
 ```
 
-## Run tests
+## Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | /videos | List all videos (newest first) |
+| GET | /videos/:id | Get a single video |
+| POST | /videos | Create video record, return presigned upload URLs |
+| POST | /videos/:id/complete | Complete multipart upload, trigger transcoding |
+
+## Video processing pipeline
+
+1. Client creates a video record via `POST /videos` — the backend calculates parts from file size (5MB each) and returns presigned PUT URLs
+2. Client uploads chunks directly to MinIO, then calls `POST /videos/:id/complete`
+3. Backend completes the S3 multipart upload and publishes 3 events to RabbitMQ (one per resolution: 240p, 720p, 1080p)
+4. Worker picks up one resolution at a time (prefetch=1), downloads the original, runs FFmpeg with aligned keyframes, uploads HLS output to `{videoId}/hls/`
+5. The last resolution to finish detects all 3 playlists exist, generates `master.m3u8`, and marks the video as `processed`
+6. Frontend plays the video via Shaka Player using the manifest URL
+
+## Testing
 
 ```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
+yarn test          # unit tests (42)
+yarn test:e2e      # e2e tests (12, requires docker compose)
 ```
 
-## Deployment
+## AI-assisted development
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+This project was built with [Claude Code](https://claude.ai/code), using **DeepSeek v4 Pro** as the underlying model. The high-level architecture (NestJS + PostgreSQL + RabbitMQ + MinIO + FFmpeg) was designed beforehand. Claude Code collaborated on implementation, debugging, testing, and minor architecture decisions — such as sharing the same codebase for both the API and the worker via a multi-stage Dockerfile, and choosing MinIO as the S3-compatible object store.
