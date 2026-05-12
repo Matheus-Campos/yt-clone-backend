@@ -9,6 +9,11 @@ services:
       - '5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U app -d ytclone
+      interval: 2s
+      timeout: 5s
+      retries: 10
 
   minio:
     image: minio/minio:latest
@@ -29,10 +34,16 @@ services:
       - '15672:15672'
     volumes:
       - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: rabbitmq-diagnostics -q check_running
+      interval: 2s
+      timeout: 5s
+      retries: 10
 
   worker:
-    build: .
-    command: node dist/worker/main.js
+    build:
+      context: .
+      target: worker
     environment:
       DB_HOST: postgres
       DB_PORT: '5432'
@@ -44,9 +55,12 @@ services:
       S3_SECRET_KEY: minioadmin
       RABBITMQ_URL: amqp://rabbitmq:5672
     depends_on:
-      - postgres
-      - minio
-      - rabbitmq
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   pgdata:

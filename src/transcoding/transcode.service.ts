@@ -6,7 +6,7 @@ import { mkdir, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { QueueService } from '../queue/queue.service';
-import { UPLOAD_COMPLETED_EXCHANGE, TRANSCODE_QUEUE } from '../queue/constants';
+import { TRANSCODE_QUEUE } from '../queue/constants';
 import { StorageService } from '../storage/storage.interface';
 import { Video } from '../videos/video.entity';
 
@@ -52,22 +52,22 @@ export class TranscodeService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await this.queueService.consume(
       TRANSCODE_QUEUE,
-      UPLOAD_COMPLETED_EXCHANGE,
       (msg) => this.handle(msg as TranscodeJob),
     );
 
-    this.logger.log('Listening on videos.transcode');
+    this.logger.log(`Listening on ${TRANSCODE_QUEUE}`);
   }
 
   private async handle(job: TranscodeJob): Promise<void> {
     const res = RESOLUTIONS[job.resolution];
-    const playlistKey = `${job.key}/${job.resolution}/playlist.m3u8`;
+    const hlsBase = `${job.videoId}/hls`;
+    const playlistKey = `${hlsBase}/${job.resolution}/playlist.m3u8`;
 
     if (await this.storageService.objectExists(playlistKey)) {
       this.logger.log(
         `Skipping videoId=${job.videoId} resolution=${job.resolution} (already done)`,
       );
-      await this.maybeFinalize(job.videoId, job.key);
+      await this.maybeFinalize(job.videoId, hlsBase);
       return;
     }
 
@@ -86,9 +86,9 @@ export class TranscodeService implements OnModuleInit {
       await this.storageService.downloadToFile(job.key, inputPath);
 
       await this.transcode(inputPath, workDir, job.resolution, res);
-      await this.uploadOutputs(workDir, job.key, job.resolution);
+      await this.uploadOutputs(workDir, hlsBase, job.resolution);
 
-      await this.maybeFinalize(job.videoId, job.key);
+      await this.maybeFinalize(job.videoId, hlsBase);
     } finally {
       await rm(workDir, { recursive: true, force: true });
     }
@@ -163,26 +163,30 @@ export class TranscodeService implements OnModuleInit {
     const files = await readdir(outDir);
 
     await Promise.all(
-      files.map((file) =>
-        this.storageService.uploadLocalFile(
-          `${baseKey}/${resolution}/${file}`,
+      files.map(async (file) => {
+        const key = `${baseKey}/${resolution}/${file}`;
+        this.logger.log(`Uploading ${key}`);
+        await this.storageService.uploadLocalFile(
+          key,
           join(outDir, file),
           file.endsWith('.m3u8')
             ? 'application/vnd.apple.mpegurl'
             : 'video/mp2t',
-        ),
-      ),
+        );
+      }),
     );
   }
 
   private async maybeFinalize(videoId: string, baseKey: string): Promise<void> {
-    const allDone = (
-      await Promise.all([
-        this.storageService.objectExists(`${baseKey}/240p/playlist.m3u8`),
-        this.storageService.objectExists(`${baseKey}/720p/playlist.m3u8`),
-        this.storageService.objectExists(`${baseKey}/1080p/playlist.m3u8`),
-      ])
-    ).every(Boolean);
+    const results = await Promise.all([
+      this.storageService.objectExists(`${baseKey}/240p/playlist.m3u8`),
+      this.storageService.objectExists(`${baseKey}/720p/playlist.m3u8`),
+      this.storageService.objectExists(`${baseKey}/1080p/playlist.m3u8`),
+    ]);
+    this.logger.log(
+      `Finalize check 240p=${results[0]} 720p=${results[1]} 1080p=${results[2]}`,
+    );
+    const allDone = results.every(Boolean);
 
     if (allDone) {
       const masterContent = buildMasterPlaylist();
@@ -194,7 +198,12 @@ export class TranscodeService implements OnModuleInit {
 
       await this.videosRepository.update(
         { id: videoId, status: 'uploaded' },
-        { status: 'processed', manifestUrl: `${baseKey}/master.m3u8` },
+        {
+          status: 'processed',
+          manifestUrl: this.storageService.getObjectUrl(
+            `${baseKey}/master.m3u8`,
+          ),
+        },
       );
       this.logger.log(`All resolutions done videoId=${videoId}`);
     }

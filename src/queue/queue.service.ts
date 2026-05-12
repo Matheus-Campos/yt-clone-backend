@@ -1,9 +1,10 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { Channel, ChannelModel, connect } from 'amqplib';
-import { UPLOAD_COMPLETED_EXCHANGE, TRANSCODE_QUEUE } from './constants';
+import { UPLOAD_COMPLETED_EXCHANGE, TRANSCODE_QUEUE, TRANSCODE_DLQ } from './constants';
 
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(QueueService.name);
   private conn!: ChannelModel;
   private ch!: Channel;
 
@@ -16,8 +17,19 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       durable: true,
     });
 
-    await this.ch.assertQueue(TRANSCODE_QUEUE, { durable: true });
+    await this.ch.assertQueue(TRANSCODE_DLQ, { durable: true });
+
+    await this.ch.assertQueue(TRANSCODE_QUEUE, {
+      durable: true,
+      arguments: {
+        'x-consumer-timeout': 1_800_000,
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': TRANSCODE_DLQ,
+      },
+    });
     await this.ch.bindQueue(TRANSCODE_QUEUE, UPLOAD_COMPLETED_EXCHANGE, '');
+
+    await this.ch.prefetch(1);
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -36,12 +48,8 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
 
   async consume(
     queue: string,
-    exchange: string,
     handler: (msg: object) => Promise<void>,
   ): Promise<void> {
-    await this.ch.assertQueue(queue, { durable: true });
-    await this.ch.bindQueue(queue, exchange, '');
-
     await this.ch.consume(queue, (msg) => {
       if (!msg) return;
 
@@ -49,7 +57,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
 
       handler(body)
         .then(() => this.ch.ack(msg))
-        .catch(() => this.ch.nack(msg, false, false));
+        .catch((err: Error) => {
+          this.logger.error(`Handler failed: ${err.message}`, err.stack);
+          this.ch.nack(msg, false, false);
+        });
     });
   }
 }

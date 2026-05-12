@@ -48,4 +48,6 @@ export abstract class StorageService {
     body: Buffer,
     contentType: string,
   ): Promise<void>;
+
+  abstract getObjectUrl(key: string): string;
 }

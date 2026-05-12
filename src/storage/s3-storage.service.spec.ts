@@ -207,4 +207,12 @@ describe('S3StorageService', () => {
       );
     });
   });
+
+  describe('getObjectUrl', () => {
+    it('returns the full URL to the object', () => {
+      expect(service.getObjectUrl('key/master.m3u8')).toBe(
+        'http://localhost:9000/videos/key/master.m3u8',
+      );
+    });
+  });
 });

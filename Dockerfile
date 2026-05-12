@@ -6,7 +6,7 @@ RUN yarn install --frozen-lockfile
 COPY . .
 RUN yarn build
 
-FROM node:22-alpine AS runtime
+FROM node:22-alpine AS app
 
 WORKDIR /app
 COPY --from=build /app/package.json /app/yarn.lock ./
@@ -15,3 +15,9 @@ RUN yarn install --frozen-lockfile --production && yarn cache clean
 
 EXPOSE 3000
 CMD ["node", "dist/main"]
+
+FROM app AS worker
+
+RUN apk add --no-cache ffmpeg
+
+CMD ["node", "dist/worker/main.js"]

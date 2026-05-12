@@ -55,11 +55,7 @@ describe('TranscodeService', () => {
             consume: jest
               .fn()
               .mockImplementation(
-                (
-                  _queue: string,
-                  _exchange: string,
-                  h: (msg: object) => Promise<void>,
-                ) => {
+                (_queue: string, h: (msg: object) => Promise<void>) => {
                   consumerHandler = h;
                 },
               ),
@@ -72,6 +68,12 @@ describe('TranscodeService', () => {
             uploadLocalFile: jest.fn().mockResolvedValue(undefined),
             uploadBuffer: jest.fn().mockResolvedValue(undefined),
             objectExists: jest.fn().mockResolvedValue(false),
+            getObjectUrl: jest
+              .fn()
+              .mockImplementation(
+                (key: string) =>
+                  `http://minio:9000/videos/${key}`,
+              ),
           },
         },
         {
@@ -107,8 +109,7 @@ describe('TranscodeService', () => {
     it('registers a consumer', async () => {
       await service.onModuleInit();
       expect(queueService.consume).toHaveBeenCalledWith(
-        'videos.transcode',
-        'videos.upload.completed',
+        'videos.transcode.v2',
         expect.any(Function),
       );
     });
@@ -142,7 +143,7 @@ describe('TranscodeService', () => {
       await consumerHandler(job);
 
       expect(storageService.uploadBuffer).toHaveBeenCalledWith(
-        'uuid-1/original/master.m3u8',
+        'uuid-1/hls/master.m3u8',
         expect.any(Buffer),
         'application/vnd.apple.mpegurl',
       );
@@ -150,7 +151,7 @@ describe('TranscodeService', () => {
         { id: 'uuid-1', status: 'uploaded' },
         {
           status: 'processed',
-          manifestUrl: 'uuid-1/original/master.m3u8',
+          manifestUrl: 'http://minio:9000/videos/uuid-1/hls/master.m3u8',
         },
       );
     });
@@ -196,7 +197,7 @@ describe('TranscodeService', () => {
       expect(spawn).not.toHaveBeenCalled();
       expect(storageService.downloadToFile).not.toHaveBeenCalled();
       expect(storageService.uploadBuffer).toHaveBeenCalledWith(
-        'uuid-1/original/master.m3u8',
+        'uuid-1/hls/master.m3u8',
         expect.any(Buffer),
         'application/vnd.apple.mpegurl',
       );
@@ -204,7 +205,7 @@ describe('TranscodeService', () => {
         { id: 'uuid-1', status: 'uploaded' },
         {
           status: 'processed',
-          manifestUrl: 'uuid-1/original/master.m3u8',
+          manifestUrl: 'http://minio:9000/videos/uuid-1/hls/master.m3u8',
         },
       );
     });
