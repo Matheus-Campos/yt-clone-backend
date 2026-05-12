@@ -8,15 +8,15 @@ A study project replicating YouTube's upload and video processing pipeline. User
 Client                    API                      MinIO                   RabbitMQ                Worker
   │                        │                        │                        │                       │
   ├─ POST /videos ────────►│                        │                        │                       │
-  │◄── presigned URLs ────┤                        │                        │                       │
+  │◄── presigned URLs ─────┤                        │                        │                       │
   │                        │                        │                        │                       │
-  ├─ PUT chunks ──────────────────────────────────►│                        │                       │
-  │◄── ETags ─────────────────────────────────────┤                        │                       │
+  ├─ PUT chunks ───────────────────────────────────►│                        │                       │
+  │◄── ETags ───────────────────────────────────────┤                        │                       │
   │                        │                        │                        │                       │
   ├─ POST /complete ──────►│                        │                        │                       │
   │                        ├─ complete multipart ──►│                        │                       │
-  │                        ├─ publish events ──────────────────────────────►│                       │
-  │◄── 201 ───────────────┤                        │                        │                       │
+  │                        ├─ publish events ───────────────────────────────►│                       │
+  │◄── 201 ────────────────┤                        │                        │                       │
   │                        │                        │                        ├─ deliver ────────────►│
   │                        │                        │                        │                       ├─ download original
   │                        │                        │                        │                       ├─ ffmpeg → HLS
