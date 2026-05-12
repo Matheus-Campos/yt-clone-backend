@@ -82,4 +82,4 @@ yarn test:e2e      # e2e tests (12, requires docker compose)
 
 ## AI-assisted development
 
-This project was built with [Claude Code](https://claude.ai/code), using **DeepSeek v4 Pro** as the underlying model. The high-level architecture (NestJS + PostgreSQL + RabbitMQ + MinIO + FFmpeg) was designed beforehand. Claude Code collaborated on implementation, debugging, testing, and minor architecture decisions — such as sharing the same codebase for both the API and the worker via a multi-stage Dockerfile, and choosing MinIO as the S3-compatible object store.
+This project was built with [Claude Code](https://claude.ai/code), using **DeepSeek v4 Pro** as the underlying model. The high-level architecture (NestJS + PostgreSQL + RabbitMQ + MinIO + FFmpeg) was designed beforehand. Claude Code wrote every line of code, while we collaborated on debugging, testing, and minor architecture decisions — such as sharing the same codebase for both the API and the worker via a multi-stage Dockerfile, and choosing MinIO as the S3-compatible object store.
